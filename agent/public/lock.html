@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartLab Guardian</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d1520; --panel:#142030; --line:#243751; --text:#e3ebf4; --muted:#8a9db5; --accent:#35d0c0; --danger:#ff7272; --ok:#43d69b; --warn:#f0b64a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 16px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--text); display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: radial-gradient(900px 500px at 15% -10%, rgba(53,208,192,.14), transparent 60%), radial-gradient(700px 500px at 100% 110%, rgba(92,176,255,.1), transparent 60%), var(--bg); }
+  main { width: 100%; max-width: 440px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 30px; box-shadow: 0 30px 70px rgba(0,0,0,.45); }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; font-weight: 600; letter-spacing: -.01em; }
+  .brand i { width: 34px; height: 34px; border-radius: 9px; background: #0e2a30; display: grid; place-items: center; color: var(--accent); font-style: normal; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.02em; }
+  p { margin: 0 0 18px; color: var(--muted); font-size: 14.5px; }
+  label { display: block; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+  input { width: 100%; padding: 12px 14px; margin-bottom: 16px; border-radius: 9px; border: 1px solid var(--line); background: #0f1a28; color: var(--text); font: inherit; }
+  input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(53,208,192,.18); }
+  button { width: 100%; padding: 12px 14px; border: 0; border-radius: 9px; background: var(--accent); color: #052622; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); margin-top: 10px; }
+  .row { display: flex; gap: 10px; } .row button { margin-top: 0; }
+  .msg { display: none; margin: 0 0 16px; padding: 10px 12px; border-radius: 9px; font-size: 14px; }
+  .msg.error { display: block; background: rgba(255,114,114,.14); border: 1px solid rgba(255,114,114,.4); color: #ffb3b3; }
+  .msg.warn { display: block; background: rgba(240,182,74,.14); border: 1px solid rgba(240,182,74,.4); color: #f6d38c; }
+  .exam { margin: 0 0 18px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(251,146,60,.45); background: rgba(251,146,60,.1); }
+  .exam b { display: block; color: #ffd0a6; } .exam span { color: var(--muted); font-size: 13.5px; }
+  .count { font: 600 34px/1.1 ui-monospace, Consolas, monospace; letter-spacing: -.02em; margin: 14px 0 4px; }
+  .who { font-size: 20px; font-weight: 600; } .sub { color: var(--muted); font-size: 14px; }
+  footer { margin-top: 14px; display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--ok); }
+  .dot.off { background: var(--danger); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <div class="brand"><i>&#9680;</i> SmartLab Guardian</div>
+
+    <section id="login">
+      <h1 id="loginTitle">Sign in</h1>
+      <p id="loginSub">Use your registration number and password to use this computer.</p>
+      <div id="examBox" class="exam" hidden><b id="examName"></b><span id="examNote"></span><div class="count" id="examLeft1"></div></div>
+      <div id="loginMsg" class="msg" role="alert"></div>
+      <form id="form" autocomplete="off">
+        <label for="u">Registration number</label>
+        <input id="u" name="u" placeholder="e.g. 2022/ICT/36" autocapitalize="characters" required>
+        <label for="p">Password</label>
+        <input id="p" name="p" type="password" required>
+        <button id="go" type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section id="session" hidden>
+      <div class="sub" id="sessionKind">Signed in</div>
+      <div class="who" id="who"></div>
+      <div class="sub" id="regNo"></div>
+      <div id="examBox2" hidden>
+        <div class="exam" style="margin-top:16px"><b id="examName2"></b><span>Time left</span><div class="count" id="examLeft2"></div></div>
+      </div>
+      <div class="sub" id="since" style="margin:14px 0"></div>
+      <div id="sessionMsg" class="msg" role="alert"></div>
+      <button id="out" class="ghost" type="button">Sign out</button>
+      <div id="confirm" class="row" hidden style="margin-top:10px">
+        <button id="yes" type="button">Yes, finish</button>
+        <button id="no" class="ghost" type="button">Cancel</button>
+      </div>
+    </section>
+
+    <footer><span id="pc"></span><span><i class="dot off" id="dot"></i><span id="link">Connecting...</span></span></footer>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null, offsetMs = 0, busy = false;
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function left(endsAt) {
+    var ms = new Date(endsAt).getTime() - (Date.now() + offsetMs);
+    if (ms <= 0) return 'Time is up';
+    var s = Math.floor(ms / 1000);
+    return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor((s % 3600) / 60)) + ':' + pad(s % 60);
+  }
+  function setMsg(el, text, kind) { el.className = 'msg' + (text ? ' ' + kind : ''); el.textContent = text || ''; }
+
+  function render() {
+    if (!state) return;
+    $('pc').textContent = state.pcNumber;
+    $('dot').className = 'dot' + (state.connected ? '' : ' off');
+    $('link').textContent = state.connected ? 'Connected to the lab server' : 'Cannot reach the lab server';
+
+    var exam = state.exam;
+    if (state.signedIn) {
+      $('login').hidden = true; $('session').hidden = false;
+      $('who').textContent = state.student.name;
+      $('regNo').textContent = state.student.regNo;
+      $('since').textContent = 'Signed in at ' + new Date(state.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      var isExam = state.sessionType === 'exam';
+      $('sessionKind').textContent = isExam ? 'Exam session' : 'Lab session';
+      $('examBox2').hidden = !(isExam && exam);
+      if (isExam && exam) { $('examName2').textContent = exam.name; }
+      $('out').textContent = isExam ? 'Finish exam' : 'Sign out';
+      $('yes').textContent = isExam ? 'Yes, finish my exam' : 'Yes, sign out';
+      setMsg($('sessionMsg'), state.connected ? '' : 'The lab server cannot be reached. Your work is not lost.', 'warn');
+    } else {
+      $('login').hidden = false; $('session').hidden = true; $('confirm').hidden = true; $('out').hidden = false;
+      $('examBox').hidden = !exam;
+      $('loginTitle').textContent = exam ? 'Exam in progress' : 'Sign in';
+      $('loginSub').textContent = exam ? 'Only registered candidates can sign in, and only at their own computer.' : 'Use your registration number and password to use this computer.';
+      if (exam) { $('examName').textContent = exam.name; $('examNote').textContent = 'Time left'; }
+      $('go').disabled = busy || !state.connected;
+      if (!state.connected) setMsg($('loginMsg'), 'Cannot reach the lab server. Please tell the lab assistant.', 'warn');
+    }
+    tick();
+  }
+
+  function tick() {
+    if (!state || !state.exam) return;
+    var t = left(state.exam.endsAt);
+    $('examLeft1').textContent = t; $('examLeft2').textContent = t;
+  }
+
+  function poll() {
+    fetch('/api/state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (s) {
+      state = s;
+      offsetMs = s.serverTime ? new Date(s.serverTime).getTime() - Date.now() : 0;
+      render();
+    }).catch(function () {
+      if (state) state.connected = false;
+      render();
+    });
+  }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    busy = true; $('go').disabled = true; setMsg($('loginMsg'), '');
+    fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('u').value.trim(), password: $('p').value }) })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res.ok) { $('p').value = ''; $('u').value = ''; poll(); }
+        else { setMsg($('loginMsg'), res.message || 'Sign-in failed.', 'error'); $('p').value = ''; $('p').focus(); }
+      })
+      .catch(function () { setMsg($('loginMsg'), 'Something went wrong. Please try again.', 'error'); })
+      .then(function () { busy = false; render(); });
+  });
+
+  $('out').addEventListener('click', function () { $('out').hidden = true; $('confirm').hidden = false; });
+  $('no').addEventListener('click', function () { $('confirm').hidden = true; $('out').hidden = false; });
+  $('yes').addEventListener('click', function () {
+    $('yes').disabled = true;
+    fetch('/api/logout', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (res) {
+      if (!res.ok) setMsg($('sessionMsg'), res.message || 'Could not sign out.', 'error');
+      $('confirm').hidden = true; $('out').hidden = false; $('yes').disabled = false; poll();
+    });
+  });
+
+  setInterval(poll, 2000);
+  setInterval(tick, 1000);
+  poll();
+  $('u').focus();
+})();
+</script>
+</body>
+</html>
