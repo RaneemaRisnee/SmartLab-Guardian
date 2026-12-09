@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { lowerEnum, normalizeDeviceType, compactRegNo } = require('../utils/normalize');
 
 /**
  * A lab PC. `lastHeartbeatAt` is refreshed by the monitoring agent, and the
@@ -19,6 +20,7 @@ const computerSchema = new mongoose.Schema(
     macAddress: { type: String, trim: true, uppercase: true },
     status: {
       type: String,
+      set: lowerEnum,
       enum: ['available', 'in-use', 'offline', 'maintenance'],
       default: 'offline',
       index: true
@@ -31,6 +33,17 @@ const computerSchema = new mongoose.Schema(
     },
     agentVersion: { type: String, trim: true },
     lastHeartbeatAt: { type: Date },
+    // USB drives the agent reported on its latest scan, so an admin can register
+    // the real serial number from the Hardware page instead of typing it.
+    detectedUsb: [
+      {
+        _id: false,
+        vendor: { type: String, trim: true },
+        model: { type: String, trim: true },
+        serialNumber: { type: String, trim: true }
+      }
+    ],
+    lastUsbScanAt: { type: Date },
     notes: { type: String, trim: true }
   },
   { timestamps: true }
