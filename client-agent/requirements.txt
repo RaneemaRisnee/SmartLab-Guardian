@@ -1,3 +1,0 @@
-WMI
-pywin32
-requests
