@@ -32,3 +32,5 @@ const hardwareRemovalAlertSchema = new mongoose.Schema(
 );
 
 hardwareRemovalAlertSchema.index({ status: 1, removalTime: -1 });
+
+module.exports = mongoose.model('HardwareRemovalAlert', hardwareRemovalAlertSchema);
