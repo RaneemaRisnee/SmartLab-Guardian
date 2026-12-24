@@ -30,3 +30,5 @@ const hardwareRemovalAlertSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+hardwareRemovalAlertSchema.index({ status: 1, removalTime: -1 });
