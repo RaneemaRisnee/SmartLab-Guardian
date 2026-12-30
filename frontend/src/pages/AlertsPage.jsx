@@ -89,4 +89,59 @@ export default function AlertsPage() {
           <button className="btn btn-sm" onClick={refreshAll} style={{ marginLeft: 'auto' }}>Refresh</button>
         </div>
 
-  
+        <AlertBanner>{error || actionError}</AlertBanner>
+
+        <div className="card">
+          {loading && !data ? (
+            <Spinner />
+          ) : (
+            <>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>PC</th>
+                      <th>Device</th>
+                      <th>Removed at</th>
+                      <th>Severity</th>
+                      <th>Active student</th>
+                      <th>Status</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data?.items.map((a) => (
+                      <tr key={a._id}>
+                        <td>{a.computer?.pcNumber}</td>
+                        <td>
+                          {a.deviceType === 'storage' ? 'USB pendrive' : a.deviceType}
+                          <span className="text-muted"> · {a.deviceLabel || a.hardwareDevice?.hardwareId}</span>
+                        </td>
+                        <td>{formatDateTime(a.removalTime)}</td>
+                        <td><Badge value={a.severity} /></td>
+                        <td>{a.activeSessionStudent?.regNo || '-'}</td>
+                        <td><Badge value={a.status} /></td>
+                        <td className="btn-row">
+                          {a.status === 'open' && (
+                            <button className="btn btn-sm" onClick={() => respond(a._id, 'acknowledged')}>Acknowledge</button>
+                          )}
+                          {a.status !== 'resolved' && (
+                            <button className="btn btn-sm btn-primary" onClick={() => respond(a._id, 'resolved')}>Resolve</button>
+                          )}
+                          {a.status !== 'false-alarm' && (
+                            <button className="btn btn-sm" onClick={() => respond(a._id, 'false-alarm')}>False alarm</button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {!data?.items.length && (
+                      <tr><td colSpan={7} className="empty-state">No alerts match this filter</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination pagination={data?.pagination} onPageChange={setPage} />
+            </>
+          )}
+        </div>
+      </div>
