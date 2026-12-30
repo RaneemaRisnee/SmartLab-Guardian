@@ -11,3 +11,23 @@ import Modal from '../components/Modal';
 import StatCard from '../components/StatCard';
 import { formatDateTime } from '../utils/format';
 
+export default function AlertsPage() {
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('open');
+  const [resolving, setResolving] = useState(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+
+  const { data: summary, reload: reloadSummary } = useAsync(alertSummary, []);
+  const { data, loading, error, reload } = useAsync(
+    () => listAlerts({ page, limit: 20, status: status || undefined }),
+    [page, status]
+  );
+
+  const refreshAll = () => {
+    reload();
+    reloadSummary();
+  };
+
+ 
