@@ -61,4 +61,32 @@ export default function AlertsPage() {
     }
   };
 
- 
+  return (
+    <>
+      <PageHeader title="Hardware Removal Alerts" />
+      <div className="page-content">
+        {summary && (
+          <div className="grid grid-stats" style={{ marginBottom: 20 }}>
+            <StatCard label="Open" value={summary.byStatus.open || 0} accent="danger" />
+            <StatCard label="Acknowledged" value={summary.byStatus.acknowledged || 0} accent="warning" />
+            <StatCard label="Resolved" value={summary.byStatus.resolved || 0} accent="success" />
+            <StatCard label="False alarms" value={summary.byStatus['false-alarm'] || 0} />
+            <StatCard label="High severity open" value={summary.openBySeverity.high || 0} accent="danger" />
+          </div>
+        )}
+
+        <div className="toolbar">
+          <div className="field">
+            <label>Status</label>
+            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+              <option value="open">Open</option>
+              <option value="acknowledged">Acknowledged</option>
+              <option value="resolved">Resolved</option>
+              <option value="false-alarm">False alarm</option>
+              <option value="">All</option>
+            </select>
+          </div>
+          <button className="btn btn-sm" onClick={refreshAll} style={{ marginLeft: 'auto' }}>Refresh</button>
+        </div>
+
+  
