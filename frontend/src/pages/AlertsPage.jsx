@@ -30,4 +30,20 @@ export default function AlertsPage() {
     reloadSummary();
   };
 
+  // Refresh as soon as the server reports a hardware change.
+  useRealtime('hardware:update', refreshAll);
+
+  const respond = async (id, newStatus) => {
+    if (newStatus !== 'acknowledged') {
+      setResolving({ id, status: newStatus });
+      return;
+    }
+    try {
+      await updateAlertStatus(id, { status: newStatus });
+      refreshAll();
+    } catch (err) {
+      setActionError(err.message);
+    }
+  };
+
  
