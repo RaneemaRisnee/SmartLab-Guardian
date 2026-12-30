@@ -157,4 +157,22 @@ export default function AlertsPage() {
             </>
           }
         >
-         
+          <AlertBanner>{actionError}</AlertBanner>
+          <div className="field">
+            <label>Note</label>
+            <textarea
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={
+                resolving.status === 'resolved'
+                  ? 'e.g. Confirmed missing, reported to stores'
+                  : 'e.g. Device was reconnected, false alarm'
+              }
+            />
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
