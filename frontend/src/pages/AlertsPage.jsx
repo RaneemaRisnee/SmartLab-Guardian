@@ -145,3 +145,16 @@ export default function AlertsPage() {
           )}
         </div>
       </div>
+
+      {resolving && (
+        <Modal
+          title={resolving.status === 'resolved' ? 'Resolve alert' : 'Mark as false alarm'}
+          onClose={() => setResolving(null)}
+          footer={
+            <>
+              <button className="btn btn-sm" onClick={() => setResolving(null)}>Cancel</button>
+              <button className="btn btn-sm btn-primary" disabled={busy} onClick={confirmResolve}>Confirm</button>
+            </>
+          }
+        >
+         
