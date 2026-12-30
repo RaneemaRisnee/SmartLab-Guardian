@@ -46,4 +46,19 @@ export default function AlertsPage() {
     }
   };
 
+  const confirmResolve = async () => {
+    setBusy(true);
+    setActionError('');
+    try {
+      await updateAlertStatus(resolving.id, { status: resolving.status, resolutionNote: note });
+      setResolving(null);
+      setNote('');
+      refreshAll();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
  
