@@ -38,4 +38,10 @@ export function onConnectionChange(handler) {
   };
 }
 
-
+/** Closes the connection (used on sign-out so the next user gets a fresh one). */
+export function disconnectSocket() {
+  if (socket) {
+    socket.disconnect();
+    socket = null;
+  }
+}
