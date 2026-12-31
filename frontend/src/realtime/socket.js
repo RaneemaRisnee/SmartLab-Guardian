@@ -22,4 +22,20 @@ export function subscribe(event, handler) {
   return () => s.off(event, handler);
 }
 
+/** Reports whether the live connection is up. Returns a function that stops listening. */
+export function onConnectionChange(handler) {
+  const s = getSocket();
+  const up = () => handler(true);
+  const down = () => handler(false);
+  s.on('connect', up);
+  s.on('disconnect', down);
+  s.on('connect_error', down);
+  handler(s.connected);
+  return () => {
+    s.off('connect', up);
+    s.off('disconnect', down);
+    s.off('connect_error', down);
+  };
+}
+
 
