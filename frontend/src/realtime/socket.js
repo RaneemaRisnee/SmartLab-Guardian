@@ -3,3 +3,15 @@ import { tokenStore } from '../api/client';
 
 let socket = null;
 
+/** One shared connection for the whole dashboard, opened on first use. */
+function getSocket() {
+  if (socket) return socket;
+  socket = io(import.meta.env.VITE_SOCKET_URL || window.location.origin, {
+    // A function, so a reconnect after signing in again always sends the current token.
+    auth: (cb) => cb({ token: tokenStore.get() }),
+    transports: ['websocket', 'polling'],
+    reconnectionDelayMax: 10000
+  });
+  return socket;
+}
+
