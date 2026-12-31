@@ -15,3 +15,11 @@ function getSocket() {
   return socket;
 }
 
+/** Listens for a server event. Returns a function that stops listening. */
+export function subscribe(event, handler) {
+  const s = getSocket();
+  s.on(event, handler);
+  return () => s.off(event, handler);
+}
+
+
