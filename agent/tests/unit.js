@@ -50,4 +50,45 @@ const t = async (name, fn) => {
     assert.equal((await collectSnapshot({ ACTIVITY_SOURCE_FILE: f }, 'linux')).apps[0].name, 'Code');
   });
 
+  // ---- exam rules
+  await t('blocked programs match on name OR window title, any capitals', () => {
+    assert.ok(enf.matchesBlocked({ name: 'steam', title: '' }, ['Steam']));
+    assert.ok(enf.matchesBlocked({ name: 'vlc', title: 'VLC media player' }, ['VLC Media Player']));
+    assert.ok(!enf.matchesBlocked({ name: 'Code', title: 'main.js' }, ['Steam', 'VLC']));
+  });
+  await t('closing blocked programs: on closes each once, log closes nothing, off does nothing', async () => {
+    const apps = [{ name: 'steam', title: 'Steam' }, { name: 'steam', title: 'Steam Login' }, { name: 'Code', title: 'x' }];
+    const killed = []; const logs = [];
+    let r = await enf.closeBlockedApps(apps, ['steam'], { mode: 'on', kill: async (n) => { killed.push(n); return true; }, log: (m) => logs.push(m) });
+    assert.deepEqual(r, ['steam']); assert.deepEqual(killed, ['steam']);
+    killed.length = 0;
+    await enf.closeBlockedApps(apps, ['steam'], { mode: 'log', kill: async (n) => killed.push(n), log: (m) => logs.push(m) });
+    assert.deepEqual(killed, []); assert.ok(logs.some((l) => l.includes('would close')));
+    assert.deepEqual(await enf.closeBlockedApps(apps, ['steam'], { mode: 'off', kill: async (n) => killed.push(n) }), []);
+  });
+  await t('website names are cleaned: urls, www, capitals, junk', () => {
+    assert.equal(enf.cleanDomain('https://www.Facebook.com/home'), 'facebook.com'); assert.equal(enf.cleanDomain('TikTok.com'), 'tiktok.com');
+    assert.equal(enf.cleanDomain('not a domain'), null); assert.equal(enf.cleanDomain('localhost'), null); assert.equal(enf.cleanDomain(''), null);
+  });
+  const hosts = path.join(os.tmpdir(), 'sg-hosts-test');
+  await t('hosts file: block added, other lines kept, removed completely afterwards', () => {
+    const original = '127.0.0.1 localhost\r\n10.0.0.5 fileserver\r\n';
+    fs.writeFileSync(hosts, original);
+    const r = enf.applyHostsBlock(['facebook.com', 'https://www.tiktok.com/x', 'nonsense words'], hosts);
+    assert.ok(r.ok); assert.deepEqual(r.domains, ['facebook.com', 'tiktok.com']);
+    const text = fs.readFileSync(hosts, 'utf8');
+    assert.ok(text.includes('127.0.0.1 facebook.com') && text.includes('127.0.0.1 www.tiktok.com') && text.includes('10.0.0.5 fileserver'));
+    enf.applyHostsBlock(['facebook.com', 'https://www.tiktok.com/x'], hosts);
+    assert.equal((fs.readFileSync(hosts, 'utf8').match(/exam block \(/g) || []).length, 1, 'applying twice must not stack blocks');
+    const cleared = enf.clearHostsBlock(hosts);
+    assert.ok(cleared.ok && cleared.changed);
+    const after = fs.readFileSync(hosts, 'utf8');
+    assert.ok(!after.includes('SmartLab') && !after.includes('facebook') && after.includes('10.0.0.5 fileserver'));
+    assert.equal(enf.clearHostsBlock(hosts).changed, false);
+  });
+  await t('hosts file: an unwritable file gives an error, not a crash', () => {
+    const r = enf.applyHostsBlock(['facebook.com'], '/nonexistent/dir/hosts');
+    assert.equal(r.ok, false); assert.ok(r.error);
+  });
+
   
