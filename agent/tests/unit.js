@@ -119,4 +119,72 @@ const t = async (name, fn) => {
     assert.equal(findBrowser(env, () => false), null);
   });
 
-  
+  // ---- the controller
+  const makeController = (extra = {}) => {
+    const calls = { posts: [], hosts: [], clears: 0, closed: [], screen: [] };
+    let server = { activeSession: null, exam: null, policy: { idleThresholdSeconds: 300, blockedApps: ['steam'], blockedDomains: ['facebook.com'] }, serverTime: new Date().toISOString() };
+    let down = false; let clock = 1000000;
+    const api = {
+      get: async () => { if (down) throw new Error('fetch failed'); return JSON.parse(JSON.stringify(server)); },
+      post: async (route, body) => { calls.posts.push([route, body]); if (extra.postError) throw new Error(extra.postError); return {}; }
+    };
+    const controller = createStudentController({
+      pcNumber: 'EX-01', api,
+      collect: async () => ({ idleSeconds: 1, apps: [{ name: 'steam', title: 'Steam', foreground: true }, { name: 'Code', title: 'Visual Studio Code', foreground: false }] }),
+      enforce: {
+        applyHostsBlock: (d) => { calls.hosts.push(d); return { ok: true, domains: d }; },
+        clearHostsBlock: () => { calls.clears += 1; return { ok: true }; },
+        closeBlockedApps: async (apps, blocked) => { const hit = apps.filter((a) => blocked.some((b) => a.name.includes(b))).map((a) => a.name); calls.closed.push(...hit); return hit; }
+      },
+      kiosk: { ensure: (m) => calls.screen.push(m), hide: () => calls.screen.push('hide') },
+      enforcement: extra.enforcement || 'on', now: () => clock, log: () => {}
+    });
+    return { controller, calls, set: (s) => { server = { ...server, ...s }; }, down: (v) => { down = v; }, advance: (ms) => { clock += ms; } };
+  };
+  const sessionOf = (type) => ({ id: 's1', student: { name: 'Ann', regNo: '2022/ICT/1' }, loginTime: new Date().toISOString(), sessionType: type });
+
+  await t('controller: lock screen while nobody is signed in, small status window once someone is', async () => {
+    const x = makeController(); await x.controller.start();
+    assert.equal(x.calls.screen.at(-1), 'lock'); assert.equal(x.controller.viewState().signedIn, false);
+    x.set({ activeSession: sessionOf('lab') }); await x.controller.refresh();
+    assert.equal(x.calls.screen.at(-1), 'status'); assert.equal(x.controller.viewState().student.name, 'Ann');
+  });
+  await t('controller: an exam session blocks websites, a lab session does not, and the block ends with the session', async () => {
+    const lab = makeController(); await lab.controller.start(); lab.set({ activeSession: sessionOf('lab') }); await lab.controller.refresh();
+    assert.equal(lab.calls.hosts.length, 0);
+    const x = makeController(); await x.controller.start(); x.set({ activeSession: sessionOf('exam') }); await x.controller.refresh();
+    assert.deepEqual(x.calls.hosts[0], ['facebook.com']);
+    await x.controller.refresh(); assert.equal(x.calls.hosts.length, 1, 'applied once, not on every check');
+    const before = x.calls.clears; x.set({ activeSession: null }); await x.controller.refresh(); assert.equal(x.calls.clears, before + 1);
+  });
+  await t('controller: activity report names the PC, the apps and the active time; blocked programs are closed only in exams', async () => {
+    const lab = makeController(); await lab.controller.start(); lab.set({ activeSession: sessionOf('lab') }); await lab.controller.refresh(); lab.advance(30000);
+    const report = await lab.controller.activityTick();
+    assert.equal(report.activeSeconds, 30); assert.equal(lab.calls.closed.length, 0, 'a lab session closes nothing');
+    const [route, body] = lab.calls.posts.at(-1);
+    assert.equal(route, 'activity'); assert.equal(body.pcNumber, 'EX-01');
+    assert.ok(body.applications.some((a) => a.appName === 'Code' && a.windowTitle === 'Visual Studio Code'));
+    const exam = makeController(); await exam.controller.start(); exam.set({ activeSession: sessionOf('exam') }); await exam.controller.refresh(); exam.advance(30000); await exam.controller.activityTick();
+    assert.deepEqual(exam.calls.closed, ['steam']);
+    assert.ok(exam.calls.posts.some(([r, b]) => r === 'activity' && b.applications.some((a) => a.appName === 'steam')), 'the blocked program is still reported as evidence');
+  });
+  await t('controller: ENFORCEMENT=off never touches the hosts file', async () => {
+    const x = makeController({ enforcement: 'off' }); await x.controller.start(); x.set({ activeSession: sessionOf('exam') }); await x.controller.refresh();
+    assert.equal(x.calls.hosts.length, 0); assert.equal(x.calls.clears, 0);
+  });
+  await t('controller: nothing is reported when nobody is signed in', async () => {
+    const x = makeController(); await x.controller.start();
+    assert.equal(await x.controller.activityTick(), null); assert.equal(x.calls.posts.length, 0);
+  });
+  await t('controller: when the server is unreachable it keeps the last state and says disconnected', async () => {
+    const x = makeController(); await x.controller.start(); x.set({ activeSession: sessionOf('lab') }); await x.controller.refresh();
+    x.down(true); await x.controller.refresh();
+    const v = x.controller.viewState(); assert.equal(v.connected, false); assert.equal(v.signedIn, true);
+  });
+  await t('controller: a sign-in error is shown without the status code in front', async () => {
+    const x = makeController({ postError: '403 You are assigned to EX-02. Please sit at that computer.' }); await x.controller.start();
+    const r = await x.controller.login('a', 'b');
+    assert.equal(r.ok, false); assert.equal(r.message, 'You are assigned to EX-02. Please sit at that computer.');
+  });
+
+ 
