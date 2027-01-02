@@ -91,4 +91,32 @@ const t = async (name, fn) => {
     assert.equal(r.ok, false); assert.ok(r.error);
   });
 
+  // ---- the lock window
+  await t('lock window: lock, then status; a closed window is reopened; hide closes it', () => {
+    const spawned = [];
+    const spawn = (file, args) => {
+      const handlers = {};
+      const child = { pid: 100 + spawned.length, killed: false, kill() { child.killed = true; handlers.exit && handlers.exit(); }, on(ev, fn) { handlers[ev] = fn; return child; } };
+      spawned.push({ child, args, file });
+      return child;
+    };
+    const k = createKiosk({ url: 'http://127.0.0.1:4777/', browser: { kind: 'edge', file: 'C:\\edge.exe' }, spawn, platform: 'linux', log: () => {} });
+    k.ensure('lock'); assert.equal(spawned.length, 1);
+    assert.ok(spawned[0].args.includes('--kiosk') && spawned[0].args.includes('--edge-kiosk-type=fullscreen'));
+    k.ensure('lock'); assert.equal(spawned.length, 1, 'no duplicate window');
+    k.ensure('status'); assert.equal(spawned.length, 2); assert.ok(spawned[0].child.killed, 'lock window closed');
+    assert.ok(spawned[1].args.some((a) => a.startsWith('--app=')) && spawned[1].args.includes('--window-size=400,300'));
+    spawned[1].child.kill(); k.ensure('status'); assert.equal(spawned.length, 3, 'the watchdog reopened it');
+    k.hide(); assert.ok(spawned[2].child.killed);
+  });
+  await t('lock window: no browser installed does nothing and does not crash', () => {
+    assert.equal(createKiosk({ url: 'x', browser: null, spawn() { throw new Error('no'); } }).ensure('lock'), false);
+  });
+  await t('browser lookup prefers Edge and falls back to Chrome', () => {
+    const env = { ProgramFiles: 'C:\\PF', 'ProgramFiles(x86)': 'C:\\PF86' };
+    assert.equal(findBrowser(env, (f) => f.includes('msedge')).kind, 'edge');
+    assert.equal(findBrowser(env, (f) => f.includes('chrome.exe')).kind, 'chrome');
+    assert.equal(findBrowser(env, () => false), null);
+  });
+
   
