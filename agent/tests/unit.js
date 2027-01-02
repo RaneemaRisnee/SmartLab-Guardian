@@ -187,4 +187,28 @@ const t = async (name, fn) => {
     assert.equal(r.ok, false); assert.equal(r.message, 'You are assigned to EX-02. Please sit at that computer.');
   });
 
- 
+  // ---- the sign-in screen server
+  await t('screen server: page and state served; a foreign Host name is refused; bad input rejected', async () => {
+    const ui = createUiServer({ getState: () => ({ ok: 1 }), login: async (u) => ({ ok: true, u }), logout: async () => ({ ok: true }), port: 0 });
+    const port = await ui.start();
+    const request = (method, route, host, body) => new Promise((resolve, reject) => {
+      const r = http.request({ host: '127.0.0.1', port, path: route, method, headers: { host: host || `127.0.0.1:${port}`, 'content-type': 'application/json' } }, (res) => {
+        let data = ''; res.on('data', (c) => { data += c; }); res.on('end', () => resolve({ s: res.statusCode, b: data, h: res.headers }));
+      });
+      r.on('error', reject); if (body) r.write(body); r.end();
+    });
+    let r = await request('GET', '/'); assert.equal(r.s, 200); assert.ok(r.b.includes('SmartLab Guardian')); assert.ok(r.h['content-security-policy']);
+    r = await request('GET', '/api/state'); assert.deepEqual(JSON.parse(r.b), { ok: 1 });
+    r = await request('GET', '/api/state', 'evil.example.com'); assert.equal(r.s, 403);
+    r = await request('POST', '/api/login', null, JSON.stringify({ username: '', password: '' })); assert.equal(r.s, 400);
+    r = await request('POST', '/api/login', null, JSON.stringify({ username: 'x', password: 'y' })); assert.equal(JSON.parse(r.b).ok, true);
+    r = await request('POST', '/api/login', null, '{not json'); assert.equal(r.s, 500);
+    r = await request('GET', '/nope'); assert.equal(r.s, 404);
+    await ui.stop();
+  });
+
+  for (const r of results) console.log(r.join(' | '));
+  const fails = results.filter((r) => r[0] === 'FAIL').length;
+  console.log(`FAILS: ${fails} of ${results.length}`);
+  process.exit(fails ? 1 : 0);
+})();
